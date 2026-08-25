@@ -41,37 +41,25 @@ const subtotal = cart.reduce((sum: number, item: any) => sum + item.price * item
     }
 
     try {
-      // Simulate M-Pesa payment
-      // In production, this would redirect to M-Pesa STK Push
-      const simulatedMpesaResponse = {
-        Body: {
-          stkCallback: {
-            MerchantRequestID: `MER-${Date.now()}`,
-            CheckoutRequestID: `CHK-${Date.now()}`,
-            ResultCode: 0, // 0 = success
-            ResultDesc: 'The service request has been initiated successfully.',
-            CallbackMetadata: {
-              Item: [
-                { Name: 'Amount', Value: total },
-                { Name: 'MpesaReceiptNumber', Value: `LIB${Math.random().toString(36).substr(2, 9).toUpperCase()}` },
-                { Name: 'PhoneNumber', Value: parseInt(phone.replace(/\D/g, '')) },
-              ],
-            },
-          },
-        },
-      };
-
-      // Call the callback API
-      const callbackResponse = await fetch('/api/mpesa/callback', {
+      // Call real M-Pesa STK Push API
+      const stkResponse = await fetch('/api/mpesa/stk-push', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(simulatedMpesaResponse),
+        body: JSON.stringify({
+          email,
+          phoneNumber: phone,
+          amount: total,
+          shippingAddress,
+          items: cart,
+          firstName: '',
+          lastName: ''
+        }),
       });
 
-      const result = await callbackResponse.json();
+      const result = await stkResponse.json();
 
-      if (!result.success) {
-        setError('Payment processing failed. Please try again.');
+      if (!stkResponse.ok || !result.success) {
+        setError(result.error || 'Payment processing failed. Please try again.');
         setLoading(false);
         return;
       }
@@ -223,7 +211,7 @@ const subtotal = cart.reduce((sum: number, item: any) => sum + item.price * item
               {/* Phone */}
               <div style={{ marginBottom: '20px' }}>
                 <label style={{ display: 'block', fontSize: '10px', letterSpacing: '0.3em', color: '#C94E0A', fontWeight: 900, marginBottom: '8px' }}>
-                  PHONE NUMBER
+                  PHONE NUMBER (M-Pesa will prompt this)
                 </label>
                 <input
                   type="tel"
@@ -283,6 +271,13 @@ const subtotal = cart.reduce((sum: number, item: any) => sum + item.price * item
                 />
               </div>
 
+              {/* Info Box */}
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ background: 'rgba(127,212,240,0.1)', border: '1px solid rgba(127,212,240,0.3)', color: '#7FD4F0', padding: '12px', borderRadius: '4px', fontSize: '11px', marginBottom: '20px', lineHeight: 1.6 }}>
+                ✓ You'll receive an M-Pesa prompt on your phone<br/>
+                ✓ Enter your 4-digit M-Pesa PIN to complete payment<br/>
+                ✓ Order confirmation will be sent to your email
+              </motion.div>
+
               {/* Error */}
               {error && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ background: 'rgba(255,68,68,0.15)', border: '1px solid #ff4444', color: '#ff6666', padding: '12px', borderRadius: '4px', fontSize: '12px', marginBottom: '20px' }}>
@@ -310,11 +305,11 @@ const subtotal = cart.reduce((sum: number, item: any) => sum + item.price * item
                   borderRadius: '4px',
                   fontFamily: 'Bebas Neue, sans-serif',
                 }}>
-                {loading ? 'PROCESSING...' : 'PAY VIA M-PESA'}
+                {loading ? 'INITIALIZING PAYMENT...' : 'PAY VIA M-PESA'}
               </motion.button>
 
               <p style={{ fontSize: '11px', color: '#888888', marginTop: '16px', textAlign: 'center', lineHeight: 1.6 }}>
-                By completing this purchase, you agree to our terms and conditions. Your payment will be processed securely via M-Pesa.
+                By completing this purchase, you agree to our terms and conditions. Your payment will be processed securely via M-Pesa STK Push.
               </p>
             </motion.form>
           </div>

@@ -23,13 +23,13 @@ const VIDEOS = [
 const TEAM = [
   {
     name: 'RYAN ODETTE',
-    role: 'Founder ',
-    statement: 'Start now!.',
+    role: 'Founder',
+    statement: 'Build the culture, not the noise.',
   },
   {
     name: 'RANSLEY OGALO',
     role: 'Manager',
-    statement: ' More to come',
+    statement: 'Design for movement before status.',
   },
 ];
 
@@ -38,6 +38,7 @@ export default function HomePage() {
 
   const [videoIndex, setVideoIndex] = useState(0);
   const [showDropModal, setShowDropModal] = useState(true);
+  const [ctaFocused, setCtaFocused] = useState(false);
 
   // Auto-close modal after 6 seconds
   useEffect(() => {
@@ -521,6 +522,8 @@ export default function HomePage() {
               <motion.button
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.95 }}
+                onFocus={() => setCtaFocused(true)}
+                onBlur={() => setCtaFocused(false)}
                 style={{
                   background: 'transparent',
                   border: '2px solid #C94E0A',
@@ -533,6 +536,8 @@ export default function HomePage() {
                   cursor: 'pointer',
                   borderRadius: '2px',
                   transition: 'all 0.2s',
+                  boxShadow: ctaFocused ? '0 0 0 2px rgba(240,190,0,0.65), 0 0 24px rgba(201,78,10,0.35)' : 'none',
+                  outline: 'none',
                 }}>
                 Meet the Crew
               </motion.button>
