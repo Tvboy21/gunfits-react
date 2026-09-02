@@ -227,10 +227,16 @@ export default function AccountPage() {
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     {tickets.map(ticket => (
-                      <div key={ticket.id} style={{ background: '#0e0e0e', border: '1px solid #222222', padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div key={ticket.id} style={{ background: '#0e0e0e', border: '1px solid #222222', borderLeft: '3px solid #C94E0A', padding: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '20px' }}>
                         <div>
-                          <p style={{ fontFamily: 'Bebas Neue, sans-serif', fontSize: '1.1rem', color: '#EEEBE3', letterSpacing: '0.05em', marginBottom: '4px' }}>{ticket.accountRef}</p>
-                          <p style={{ fontSize: '11px', color: '#7FD4F0', letterSpacing: '0.1em' }}>Receipt: {ticket.receiptNumber}</p>
+                          <p style={{ fontSize: '10px', color: '#C94E0A', letterSpacing: '0.2em', marginBottom: '6px' }}>EVENT PASS</p>
+                          <p style={{ fontFamily: 'Bebas Neue, sans-serif', fontSize: '1.3rem', color: '#EEEBE3', letterSpacing: '0.05em', marginBottom: '4px' }}>{ticket.eventTitle || ticket.accountRef}</p>
+                          {(ticket.eventDate || ticket.eventLocation) && (
+                            <p style={{ fontSize: '11px', color: '#888888', marginBottom: '6px' }}>
+                              {[ticket.eventDate, ticket.eventTime, ticket.eventLocation].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
+                          <p style={{ fontSize: '11px', color: '#7FD4F0', letterSpacing: '0.1em' }}>Ticket: {ticket.ticketCode || ticket.receiptNumber}</p>
                           <p style={{ fontSize: '11px', color: '#666666', marginTop: '4px' }}>{new Date(ticket.createdAt).toLocaleDateString()}</p>
                         </div>
                         <div style={{ textAlign: 'right' }}>

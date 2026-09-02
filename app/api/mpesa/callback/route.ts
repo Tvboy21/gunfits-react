@@ -1,6 +1,6 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { initializeApp, getApps } from 'firebase/app';
-import { getFirestore, collection, addDoc, doc, updateDoc, increment } from 'firebase/firestore';
+import { getFirestore, collection, addDoc, doc, getDoc, updateDoc, increment } from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: "AIzaSyBPLVqZ_CgguwH9W_yaCWiQiz2nzGniBZM",
@@ -18,6 +18,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { Body } = body;
+    let ticketCode = '';
 
     if (Body.stkCallback.ResultCode === 0) {
       const metadata = Body.stkCallback.CallbackMetadata.Item;
@@ -26,9 +27,19 @@ export async function POST(request: NextRequest) {
       const receiptNumber = metadata.find((i: any) => i.Name === 'MpesaReceiptNumber')?.Value;
       const checkoutRequestId = Body.stkCallback.CheckoutRequestID;
       const accountRef = Body.stkCallback.CallbackMetadata?.Item?.find((i: any) => i.Name === 'AccountReference')?.Value;
+      const eventId = accountRef?.startsWith('GUNFITS-') ? accountRef.replace('GUNFITS-', '') : '';
+      const eventSnapshot = eventId ? await getDoc(doc(db, 'events', eventId)) : null;
+      const event = eventSnapshot?.exists() ? eventSnapshot.data() : {};
+      ticketCode = `GFT-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
-      // Save ticket to Firestore
+      // Save the event pass only after M-Pesa confirms payment.
       await addDoc(collection(db, 'tickets'), {
+        ticketCode,
+        eventId,
+        eventTitle: event.title || 'GUNFITS Event',
+        eventDate: event.date || '',
+        eventTime: event.time || '',
+        eventLocation: event.location || '',
         phone: phone?.toString(),
         amount,
         receiptNumber,
@@ -39,7 +50,6 @@ export async function POST(request: NextRequest) {
       });
 
       // Update sold tickets count on event
-      const eventId = accountRef?.replace('GUNFITS-', '');
       if (eventId) {
         await updateDoc(doc(db, 'events', eventId), {
           soldTickets: increment(1)
@@ -47,7 +57,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, ticketCode });
   } catch (error: any) {
     return NextResponse.json({ success: false, message: error.message });
   }

@@ -28,6 +28,7 @@ export default function EventsPage() {
   const [showGraffiti, setShowGraffiti] = useState(true);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [phone, setPhone] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('mpesa');
   const [paying, setPaying] = useState(false);
   const [payStatus, setPayStatus] = useState('');
 
@@ -73,10 +74,11 @@ export default function EventsPage() {
     setPaying(true);
     setPayStatus('pending:Sending payment request...');
     try {
-      const res = await fetch('/api/mpesa', {
+      const res = await fetch(paymentMethod === 'mpesa' ? '/api/mpesa' : '/api/cash-payment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          ...(paymentMethod === 'cash' ? { paymentType: 'ticket' } : {}),
           phone,
           amount: selectedEvent.ticketPrice,
           eventTitle: selectedEvent.title,
@@ -85,7 +87,7 @@ export default function EventsPage() {
       });
       const data = await res.json();
       if (data.success) {
-        setPayStatus('success:STK push sent! Check your phone and enter your M-Pesa PIN.');
+        setPayStatus(paymentMethod === 'mpesa' ? `success:STK push sent! Check your phone and enter your M-Pesa PIN. Your ticket code is ${data.ticketCode || 'available in My Account after payment'}.` : `success:Ticket reserved. Pay in cash at the event. Your ticket code is ${data.ticketCode}.`);
       } else {
         setPayStatus('error:' + (data.message || 'Payment failed. Try again.'));
       }
@@ -99,6 +101,7 @@ export default function EventsPage() {
     setSelectedEvent(null);
     setPhone('');
     setPayStatus('');
+    setPaymentMethod('mpesa');
     setPaying(false);
   }
 
@@ -189,6 +192,14 @@ export default function EventsPage() {
               </div>
             </div>
 
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+              {['mpesa', 'cash'].map((method) => (
+                <button key={method} type="button" onClick={() => setPaymentMethod(method)} style={{ flex: 1, padding: '12px', background: paymentMethod === method ? '#C94E0A' : '#0e0e0e', color: paymentMethod === method ? '#060606' : '#EEEBE3', border: '1px solid #333333', fontWeight: 900, cursor: 'pointer' }}>
+                  {method === 'mpesa' ? 'PAY WITH M-PESA' : 'PAY WITH CASH'}
+                </button>
+              ))}
+            </div>
+
             {/* Phone input */}
             <div style={{ marginBottom: '16px' }}>
               <label style={{ 
@@ -262,7 +273,7 @@ export default function EventsPage() {
               textAlign: 'center', 
               letterSpacing: '0.08em' 
             }}>
-              You will receive an STK push on your phone. Enter your M-Pesa PIN to complete payment.
+              {paymentMethod === 'mpesa' ? 'You will receive an STK push on your phone. Enter your M-Pesa PIN to complete payment.' : 'Pay in cash at the event. Your ticket will be reserved after placing the order.'}
             </p>
           </div>
         </div>

@@ -16,6 +16,7 @@ const router = useRouter();
 const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [shippingAddress, setShippingAddress] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'cash'>('mpesa');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -41,11 +42,11 @@ const subtotal = cart.reduce((sum: number, item: any) => sum + item.price * item
     }
 
     try {
-      // Call real M-Pesa STK Push API
-      const stkResponse = await fetch('/api/mpesa/stk-push', {
+      const paymentResponse = await fetch(paymentMethod === 'mpesa' ? '/api/mpesa/stk-push' : '/api/cash-payment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          ...(paymentMethod === 'cash' ? { paymentType: 'order' } : {}),
           email,
           phoneNumber: phone,
           amount: total,
@@ -56,9 +57,9 @@ const subtotal = cart.reduce((sum: number, item: any) => sum + item.price * item
         }),
       });
 
-      const result = await stkResponse.json();
+      const result = await paymentResponse.json();
 
-      if (!stkResponse.ok || !result.success) {
+      if (!paymentResponse.ok || !result.success) {
         setError(result.error || 'Payment processing failed. Please try again.');
         setLoading(false);
         return;
@@ -271,11 +272,24 @@ const subtotal = cart.reduce((sum: number, item: any) => sum + item.price * item
                 />
               </div>
 
+              {/* Payment Method */}
+              <div style={{ marginBottom: '20px' }}>
+                <label style={{ display: 'block', fontSize: '10px', letterSpacing: '0.3em', color: '#C94E0A', fontWeight: 900, marginBottom: '8px' }}>
+                  PAYMENT METHOD
+                </label>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  {(['mpesa', 'cash'] as const).map((method) => (
+                    <button key={method} type="button" onClick={() => setPaymentMethod(method)} style={{ flex: 1, padding: '12px', background: paymentMethod === method ? '#C94E0A' : 'rgba(0,0,0,0.3)', color: paymentMethod === method ? '#060606' : '#EEEBE3', border: '1px solid rgba(201,78,10,0.3)', borderRadius: '4px', fontSize: '11px', fontWeight: 900, cursor: 'pointer' }}>
+                      {method === 'mpesa' ? 'PAY WITH M-PESA' : 'PAY WITH CASH'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Info Box */}
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ background: 'rgba(127,212,240,0.1)', border: '1px solid rgba(127,212,240,0.3)', color: '#7FD4F0', padding: '12px', borderRadius: '4px', fontSize: '11px', marginBottom: '20px', lineHeight: 1.6 }}>
-                ✓ You'll receive an M-Pesa prompt on your phone<br/>
-                ✓ Enter your 4-digit M-Pesa PIN to complete payment<br/>
-                ✓ Order confirmation will be sent to your email
+                {paymentMethod === 'mpesa' ? <>You'll receive an M-Pesa prompt on your phone<br/>Enter your 4-digit M-Pesa PIN to complete payment<br/></> : <>Pay in cash when your order is delivered<br/>We'll contact you to confirm delivery<br/></>}
+                Order confirmation will be sent to your email
               </motion.div>
 
               {/* Error */}
@@ -305,11 +319,11 @@ const subtotal = cart.reduce((sum: number, item: any) => sum + item.price * item
                   borderRadius: '4px',
                   fontFamily: 'Bebas Neue, sans-serif',
                 }}>
-                {loading ? 'INITIALIZING PAYMENT...' : 'PAY VIA M-PESA'}
+                {loading ? 'PLACING ORDER...' : paymentMethod === 'mpesa' ? 'PAY VIA M-PESA' : 'PLACE CASH ORDER'}
               </motion.button>
 
               <p style={{ fontSize: '11px', color: '#888888', marginTop: '16px', textAlign: 'center', lineHeight: 1.6 }}>
-                By completing this purchase, you agree to our terms and conditions. Your payment will be processed securely via M-Pesa STK Push.
+                By completing this purchase, you agree to our terms and conditions. {paymentMethod === 'mpesa' ? 'Your payment will be processed securely via M-Pesa STK Push.' : 'Payment will be collected in cash on delivery.'}
               </p>
             </motion.form>
           </div>

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { initializeApp, getApps } from 'firebase/app';
-import { getFirestore, collection, addDoc } from 'firebase/firestore';
+import { getFirestore, collection, addDoc, doc, getDoc, updateDoc, increment } from 'firebase/firestore';
 import { Resend } from 'resend';
 
 const firebaseConfig = {
@@ -41,6 +41,9 @@ async function handleMpesaCallback(body: any): Promise<NextResponse> {
     const amount = callbackItems.find((item: any) => item.Name === 'Amount')?.Value;
     const mpesaCode = callbackItems.find((item: any) => item.Name === 'MpesaReceiptNumber')?.Value;
     const phoneNumber = callbackItems.find((item: any) => item.Name === 'PhoneNumber')?.Value;
+    const accountRef = callbackItems.find((item: any) => item.Name === 'AccountReference')?.Value;
+    const eventId = accountRef?.startsWith('GUNFITS-') ? accountRef.replace('GUNFITS-', '') : '';
+    let ticketCode = '';
 
     if (!amount || !mpesaCode) {
       return NextResponse.json({ success: false, message: 'Missing payment details' }, { status: 400 });
@@ -71,6 +74,32 @@ async function handleMpesaCallback(body: any): Promise<NextResponse> {
       });
     } catch (dbError) {
       console.error('Firestore order write failed:', dbError);
+    }
+
+    if (eventId) {
+      const eventSnapshot = await getDoc(doc(db, 'events', eventId));
+      const event = eventSnapshot.exists() ? eventSnapshot.data() : {};
+      ticketCode = `GFT-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
+      await addDoc(collection(db, 'tickets'), {
+        ticketCode,
+        eventId,
+        eventTitle: event.title || 'GUNFITS Event',
+        eventDate: event.date || '',
+        eventTime: event.time || '',
+        eventLocation: event.location || '',
+        phone: phoneNumber?.toString(),
+        amount,
+        receiptNumber: mpesaCode,
+        checkoutRequestId: CheckoutRequestID,
+        accountRef,
+        createdAt: new Date().toISOString(),
+        status: 'paid'
+      });
+
+      if (eventSnapshot.exists()) {
+        await updateDoc(doc(db, 'events', eventId), { soldTickets: increment(1) });
+      }
     }
 
     const trackingLink = `https://gunfits.vercel.app/orders/track?orderId=${orderId}&email=${encodeURIComponent(customerEmail)}`;
@@ -131,6 +160,7 @@ async function handleMpesaCallback(body: any): Promise<NextResponse> {
     return NextResponse.json({
       success: true,
       orderId,
+      ticketCode,
       trackingLink,
       message: 'Order created successfully',
     });
@@ -186,6 +216,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       message: 'STK push sent! Check your phone and enter your M-Pesa PIN.',
       promptSent: true,
       mockReceipt: receiptNumber,
+      ticketCode: callbackData.ticketCode,
       eventTitle,
     });
   } catch (error) {
