@@ -420,9 +420,9 @@ export default function CollectionsPage() {
               {/* Product Image */}
               <div className="product-frame">
                 <div className="product-image-shell">
-                {product.imagePublicId ? (
+                {(product.images?.[0] || product.imagePublicId) ? (
                   <img 
-                    src={`https://res.cloudinary.com/dsxhsoem9/image/upload/w_400,h_400,c_fill/${product.imagePublicId}`}
+                    src={`https://res.cloudinary.com/dsxhsoem9/image/upload/w_400,h_400,c_fill/${product.images?.[0] || product.imagePublicId}`}
                     alt={product.name}
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />

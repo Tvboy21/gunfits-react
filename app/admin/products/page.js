@@ -22,7 +22,7 @@ const db = getFirestore(app);
 
 const emptyProduct = {
   name: '', category: 'Tees', price: '',
-  description: '', sizes: [], inStock: true, isNew: false, imagePublicId: ''
+  description: '', sizes: [], inStock: true, isNew: false, imagePublicId: '', images: []
 };
 
 const allSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'One Size'];
@@ -64,11 +64,19 @@ export default function AdminProducts() {
     if (result.event === 'success') {
       setForm(prev => ({
         ...prev,
-        imagePublicId: result.info.public_id
+        imagePublicId: prev.imagePublicId || result.info.public_id,
+        images: [...(prev.images || []), result.info.public_id].filter((image, index, allImages) => allImages.indexOf(image) === index)
       }));
       setUploadStatus('✓ Image uploaded successfully');
       setTimeout(() => setUploadStatus(''), 2000);
     }
+  }
+
+  function removeImage(indexToRemove) {
+    setForm(prev => {
+      const images = (prev.images || []).filter((_, index) => index !== indexToRemove);
+      return { ...prev, images, imagePublicId: images[0] || '' };
+    });
   }
 
   async function handleSave() {
@@ -79,6 +87,8 @@ export default function AdminProducts() {
     setSaving(true);
     const data = { 
       ...form, 
+      imagePublicId: form.images?.[0] || form.imagePublicId || '',
+      images: form.images?.length ? form.images : (form.imagePublicId ? [form.imagePublicId] : []),
       price: Number(form.price),
       createdAt: editingId ? form.createdAt : new Date().toISOString()
     };
@@ -114,7 +124,10 @@ export default function AdminProducts() {
   }
 
   function handleEdit(product) {
-    setForm({ ...product });
+    const images = product.images?.length
+      ? product.images
+      : (product.imagePublicId ? [product.imagePublicId] : []);
+    setForm({ ...product, images, imagePublicId: images[0] || '' });
     setEditingId(product.id);
     setShowForm(true);
   }
@@ -174,7 +187,7 @@ export default function AdminProducts() {
 
             {/* Image Upload */}
             <div style={{ marginBottom: '24px' }}>
-              <label style={{ fontSize: '10px', letterSpacing: '0.2em', textTransform: 'uppercase', color: '#7FD4F0', display: 'block', marginBottom: '12px', fontWeight: 600 }}>Product Image</label>
+              <label style={{ fontSize: '10px', letterSpacing: '0.2em', textTransform: 'uppercase', color: '#7FD4F0', display: 'block', marginBottom: '12px', fontWeight: 600 }}>Product Photos</label>
               <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
                 <CldUploadWidget
                   uploadPreset="gunfits_products"
@@ -198,43 +211,24 @@ export default function AdminProducts() {
                       onMouseEnter={e => e.currentTarget.style.background = '#444444'}
                       onMouseLeave={e => e.currentTarget.style.background = '#333333'}
                     >
-                      📤 Upload Image
+                      📤 Add Photo
                     </button>
                   )}
                 </CldUploadWidget>
                 
-                {form.imagePublicId && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{
-                      width: '80px',
-                      height: '80px',
-                      background: '#0e0e0e',
-                      border: '1px solid #333333',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '10px',
-                      color: '#666666'
-                    }}>
-                      ✓ Image set
-                    </div>
+                {form.images?.map((image, index) => (
+                  <div key={image} style={{ position: 'relative', width: '80px', height: '80px', background: '#0e0e0e', border: '1px solid #333333', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#666666', fontSize: '10px', textAlign: 'center' }}>
+                    Photo {index + 1}
                     <button
                       type="button"
-                      onClick={() => setForm(prev => ({ ...prev, imagePublicId: '' }))}
-                      style={{
-                        background: 'transparent',
-                        color: '#ff4444',
-                        border: '1px solid #ff4444',
-                        fontSize: '11px',
-                        letterSpacing: '0.1em',
-                        padding: '6px 12px',
-                        cursor: 'pointer'
-                      }}
+                      aria-label={`Remove photo ${index + 1}`}
+                      onClick={() => removeImage(index)}
+                      style={{ position: 'absolute', top: '-8px', right: '-8px', width: '22px', height: '22px', border: 'none', borderRadius: '50%', background: '#ff4444', color: '#060606', fontSize: '14px', lineHeight: '1', cursor: 'pointer' }}
                     >
-                      Remove
+                      x
                     </button>
                   </div>
-                )}
+                ))}
               </div>
             </div>
 
