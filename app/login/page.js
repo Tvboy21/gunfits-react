@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
+import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
 
 export default function LoginPage() {
   const { login, signup, loginWithGoogle } = useAuth();
@@ -16,6 +17,27 @@ export default function LoginPage() {
   const [signupConfirm, setSignupConfirm] = useState('');
   const [errors, setErrors] = useState({});
   const [success, setSuccess] = useState('');
+
+  async function handlePasswordReset() {
+    setErrors({});
+    setSuccess('');
+
+    if (!loginEmail.includes('@') || !loginEmail.includes('.')) {
+      setErrors({ loginEmail: 'Enter your account email first.' });
+      return;
+    }
+
+    try {
+      await sendPasswordResetEmail(getAuth(), loginEmail);
+      setSuccess('Password reset email sent. Check your inbox and spam folder.');
+    } catch (error) {
+      if (error.code === 'auth/user-not-found') {
+        setErrors({ loginEmail: 'No account found with this email.' });
+      } else {
+        setErrors({ loginEmail: error.message });
+      }
+    }
+  }
 
   async function handleLogin() {
     const newErrors = {};
@@ -33,10 +55,10 @@ export default function LoginPage() {
       setSuccess('Login successful! Redirecting...');
       setTimeout(() => { router.push('/collections'); }, 1500);
     } catch (error) {
-      if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential') {
+      if (error.code === 'auth/user-not-found') {
         setErrors({ loginEmail: 'No account found with this email.' });
-      } else if (error.code === 'auth/wrong-password') {
-        setErrors({ loginPassword: 'Incorrect password.' });
+      } else if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password') {
+        setErrors({ loginPassword: 'Incorrect email or password.' });
       } else {
         setErrors({ loginEmail: error.message });
       }
@@ -70,7 +92,8 @@ export default function LoginPage() {
     setSuccess('');
 
     try {
-      await loginWithGoogle();
+      const currentUser = await loginWithGoogle();
+      if (!currentUser) return;
       setSuccess('Login successful! Redirecting...');
       setTimeout(() => { router.push('/collections'); }, 1500);
     } catch (error) {
@@ -114,7 +137,7 @@ export default function LoginPage() {
               Login with Google
             </button>
             {errors.googleAuth && <p className="error-msg" style={{display:'block'}}>{errors.googleAuth}</p>}
-            <p className="auth-note">Forgot your password? <a href="#">Reset it</a></p>
+            <p className="auth-note">Forgot your password? <button type="button" onClick={handlePasswordReset} style={{ background: 'none', border: 'none', padding: 0, color: '#C94E0A', cursor: 'pointer', textDecoration: 'underline' }}>Reset it</button></p>
           </div>
         )}
 

@@ -5,9 +5,11 @@ import {
   createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
+  getRedirectResult,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
 } from 'firebase/auth';
@@ -15,20 +17,39 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 
 const AuthContext = createContext(null);
+const INITIAL_ADMIN_EMAIL = 'gunfitsbrand@gmail.com';
+const LEGACY_ADMIN_EMAIL = 'adrianogalo254@gmail.com';
+
+function normalizeRole(role) {
+  return typeof role === 'string' ? role.trim().toLowerCase() : 'user';
+}
 
 async function ensureUserProfile(currentUser, overrides = {}) {
   const userRef = doc(db, 'users', currentUser.uid);
   const userSnap = await getDoc(userRef);
   const existingData = userSnap.exists() ? userSnap.data() : {};
+  const email = currentUser.email?.toLowerCase();
+  const isInitialAdmin = email === INITIAL_ADMIN_EMAIL;
+  const isLegacyAdmin = email === LEGACY_ADMIN_EMAIL;
+  const existingRole = normalizeRole(existingData.role);
+  const overrideRole = normalizeRole(overrides.role);
+  const role = isInitialAdmin
+    ? 'admin'
+    : isLegacyAdmin
+      ? 'user'
+      : existingRole === 'user' && overrideRole !== 'user'
+        ? overrideRole
+        : existingRole;
 
   const nextProfile = {
     uid: currentUser.uid,
     email: currentUser.email,
     displayName: currentUser.displayName || existingData.displayName || overrides.displayName || 'User',
-    role: existingData.role || overrides.role || 'user',
+    role,
     updatedAt: new Date().toISOString(),
     ...(existingData.createdAt ? {} : { createdAt: new Date().toISOString() }),
     ...overrides,
+    role,
   };
 
   await setDoc(userRef, nextProfile, { merge: true });
@@ -69,14 +90,34 @@ export function AuthProvider({ children }) {
   const auth = getAuth();
 
   useEffect(() => {
+    let mounted = true;
+
+    async function processRedirectResult() {
+      try {
+        const redirectResult = await getRedirectResult(auth);
+        if (mounted && redirectResult?.user) {
+          const profile = await ensureUserProfile(redirectResult.user, {
+            displayName: redirectResult.user.displayName || 'Google User',
+            role: 'user',
+          });
+          setRole(normalizeRole(profile.role));
+          setUser(redirectResult.user);
+          window.location.replace('/collections');
+        }
+      } catch (error) {
+        console.error('Google redirect login failed:', error);
+      }
+    }
+
+    processRedirectResult();
+
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
 
       if (currentUser) {
         try {
-          const userDoc = await getDoc(doc(db, 'users', currentUser.uid));
-          const savedRole = userDoc.exists() ? userDoc.data().role : 'user';
-          setRole(savedRole || 'user');
+          const profile = await ensureUserProfile(currentUser);
+          setRole(normalizeRole(profile.role));
         } catch (error) {
           console.error('Failed to fetch user role:', error);
           setRole('user');
@@ -88,12 +129,16 @@ export function AuthProvider({ children }) {
       setLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
   }, [auth]);
 
   const login = async (email, password) => {
     const { user: currentUser } = await signInWithEmailAndPassword(auth, email, password);
-    await ensureUserProfile(currentUser, { displayName: currentUser.displayName || 'User' });
+    const profile = await ensureUserProfile(currentUser, { displayName: currentUser.displayName || 'User' });
+    setRole(normalizeRole(profile.role));
     await sendWelcomeEmailIfNeeded(currentUser, currentUser.displayName || 'there');
     return currentUser;
   };
@@ -116,15 +161,24 @@ export function AuthProvider({ children }) {
 
   const loginWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
-    const { user: currentUser } = await signInWithPopup(auth, provider);
 
-    await ensureUserProfile(currentUser, {
-      displayName: currentUser.displayName || 'Google User',
-      role: 'user',
-    });
+    try {
+      const { user: currentUser } = await signInWithPopup(auth, provider);
 
-    await sendWelcomeEmailIfNeeded(currentUser, currentUser.displayName || 'there');
-    return currentUser;
+      await ensureUserProfile(currentUser, {
+        displayName: currentUser.displayName || 'Google User',
+        role: 'user',
+      });
+
+      await sendWelcomeEmailIfNeeded(currentUser, currentUser.displayName || 'there');
+      return currentUser;
+    } catch (error) {
+      if (error?.message?.includes('window.open is not a function') || error?.code === 'auth/popup-blocked') {
+        await signInWithRedirect(auth, provider);
+        return null;
+      }
+      throw error;
+    }
   };
 
   const logout = async () => {
