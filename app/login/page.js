@@ -1,12 +1,12 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
 
 export default function LoginPage() {
-  const { login, signup, loginWithGoogle } = useAuth();
+  const { login, signup, loginWithGoogle, user } = useAuth();
   const router = useRouter();
   const [tab, setTab] = useState('login');
   const [loginEmail, setLoginEmail] = useState('');
@@ -17,6 +17,13 @@ export default function LoginPage() {
   const [signupConfirm, setSignupConfirm] = useState('');
   const [errors, setErrors] = useState({});
   const [success, setSuccess] = useState('');
+
+  useEffect(() => {
+    if (user && sessionStorage.getItem('gunfits-google-return') === '1') {
+      sessionStorage.removeItem('gunfits-google-return');
+      router.replace('/collections');
+    }
+  }, [user, router]);
 
   async function handlePasswordReset() {
     setErrors({});

@@ -8,7 +8,6 @@ import {
   getRedirectResult,
   onAuthStateChanged,
   signInWithEmailAndPassword,
-  signInWithPopup,
   signInWithRedirect,
   signOut,
   updateProfile,
@@ -161,24 +160,9 @@ export function AuthProvider({ children }) {
 
   const loginWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
-
-    try {
-      const { user: currentUser } = await signInWithPopup(auth, provider);
-
-      await ensureUserProfile(currentUser, {
-        displayName: currentUser.displayName || 'Google User',
-        role: 'user',
-      });
-
-      await sendWelcomeEmailIfNeeded(currentUser, currentUser.displayName || 'there');
-      return currentUser;
-    } catch (error) {
-      if (error?.message?.includes('window.open is not a function') || error?.code === 'auth/popup-blocked') {
-        await signInWithRedirect(auth, provider);
-        return null;
-      }
-      throw error;
-    }
+    sessionStorage.setItem('gunfits-google-return', '1');
+    await signInWithRedirect(auth, provider);
+    return null;
   };
 
   const logout = async () => {
